@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Xadrez Stockfish — Jogue contra o computador</title>
+  <meta name="description" content="Jogo de xadrez completo no navegador: regras oficiais, inteligência artificial Stockfish, dicas de jogada, análise de posição, histórico em notação SAN e estatísticas.">
+  <meta name="theme-color" content="#0b1220">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <img src="assets/pieces/wN.svg" alt="">
+        </span>
+        <span class="brand-text">
+          <strong>Xadrez</strong>
+          <small>Stockfish · HTML5</small>
+        </span>
+      </div>
+
+      <div class="topbar-status" id="topStatus">
+        <span class="dot" id="statusDot" aria-hidden="true"></span>
+        <span id="statusText">Preparando motor…</span>
+      </div>
+
+      <div class="topbar-actions">
+        <button class="icon-btn" id="btnSound" type="button" title="Ativar ou desativar sons" aria-pressed="true">
+          <span class="icon" aria-hidden="true">🔊</span><span class="icon-label">Som</span>
+        </button>
+        <button class="icon-btn" id="btnFlip" type="button" title="Girar o tabuleiro">
+          <span class="icon" aria-hidden="true">⇅</span><span class="icon-label">Girar</span>
+        </button>
+        <button class="icon-btn" id="btnRulesTop" type="button" title="Ver regras do xadrez">
+          <span class="icon" aria-hidden="true">?</span><span class="icon-label">Regras</span>
+        </button>
+      </div>
+    </header>
+
+    <main class="layout">
+      <!-- ---------------------------------------------------------- -->
+      <!-- Coluna esquerda: jogadores, avaliação e controles           -->
+      <!-- ---------------------------------------------------------- -->
+      <aside class="col col-left" aria-label="Jogadores e controles">
+        <section class="card player-card" id="cardComputer" aria-label="Computador">
+          <div class="player-head">
+            <span class="avatar avatar-cpu" aria-hidden="true">
+              <img src="assets/pieces/bK.svg" alt="">
+            </span>
+            <div class="player-meta">
+              <strong>Stockfish</strong>
+              <span class="badge" id="cpuLevelBadge">Intermediário</span>
+            </div>
+            <span class="clock" id="clockCpu">00:00</span>
+          </div>
+          <div class="captured" id="capturedByCpu" aria-label="Peças capturadas pelo computador"></div>
+          <div class="think-bar" id="thinkBar" hidden>
+            <span class="spinner" aria-hidden="true"></span> pensando…
+          </div>
+        </section>
+
+        <section class="card eval-card" aria-label="Avaliação da posição">
+          <div class="eval-head">
+            <span>Avaliação</span>
+            <strong id="evalValue">0,00</strong>
+          </div>
+          <div class="eval-bar" role="img" aria-label="Barra de vantagem das brancas">
+            <div class="eval-fill" id="evalFill"></div>
+          </div>
+          <p class="eval-caption" id="evalCaption">Posição equilibrada</p>
+        </section>
+
+        <section class="card player-card" id="cardPlayer" aria-label="Você">
+          <div class="player-head">
+            <span class="avatar avatar-you" aria-hidden="true">
+              <img src="assets/pieces/wK.svg" alt="">
+            </span>
+            <div class="player-meta">
+              <strong>Você</strong>
+              <span class="badge badge-alt" id="playerColorBadge">Brancas</span>
+            </div>
+            <span class="clock" id="clockPlayer">00:00</span>
+          </div>
+          <div class="captured" id="capturedByPlayer" aria-label="Peças capturadas por você"></div>
+        </section>
+
+        <section class="card controls-card" aria-label="Controles do jogo">
+          <h2 class="card-title">Controles</h2>
+
+          <div class="action-grid">
+            <button class="btn btn-primary" id="btnNew" type="button">
+              <span aria-hidden="true">✦</span> Nova partida
+            </button>
+            <button class="btn" id="btnRestart" type="button">
+              <span aria-hidden="true">↺</span> Reiniciar
+            </button>
+            <button class="btn" id="btnUndo" type="button">
+              <span aria-hidden="true">↶</span> Desfazer
+            </button>
+            <button class="btn btn-hint" id="btnHint" type="button">
+              <span aria-hidden="true">💡</span> Dica de jogada
+            </button>
+            <button class="btn btn-analyze" id="btnAnalyze" type="button">
+              <span aria-hidden="true">📊</span> Analisar posição
+            </button>
+            <button class="btn" id="btnPause" type="button">
+              <span aria-hidden="true">⏸</span> Pausar
+            </button>
+          </div>
+
+          <div class="field">
+            <label for="selDifficulty">Dificuldade</label>
+            <select id="selDifficulty">
+              <option value="iniciante">1 · Iniciante</option>
+              <option value="facil">2 · Fácil</option>
+              <option value="intermediario" selected>3 · Intermediário</option>
+              <option value="avancado">4 · Avançado</option>
+              <option value="especialista">5 · Especialista</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="selColor">Suas peças</label>
+            <select id="selColor">
+              <option value="w" selected>Brancas (você começa)</option>
+              <option value="b">Pretas (computador começa)</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="selSpeed">Tempo de resposta</label>
+            <select id="selSpeed">
+              <option value="rapido">Rápido</option>
+              <option value="normal" selected>Normal</option>
+              <option value="pensativo">Pensativo</option>
+            </select>
+          </div>
+
+          <div class="switch-row">
+            <label class="switch">
+              <input type="checkbox" id="chkSound" checked>
+              <span class="track" aria-hidden="true"><span class="knob"></span></span>
+              <span class="switch-label">Sons do jogo</span>
+            </label>
+          </div>
+        </section>
+      </aside>
+
+      <!-- ---------------------------------------------------------- -->
+      <!-- Centro: tabuleiro                                          -->
+      <!-- ---------------------------------------------------------- -->
+      <section class="col col-board" aria-label="Tabuleiro">
+        <div class="board-stage">
+          <div class="board-wrap">
+            <div class="ranks" id="ranks" aria-hidden="true"></div>
+            <div class="board" id="board" role="grid" aria-label="Tabuleiro de xadrez, colunas A a H e linhas 1 a 8">
+              <div class="squares" id="squares"></div>
+              <div class="pieces" id="pieces"></div>
+              <div class="board-overlay" id="boardOverlay" hidden>
+                <div class="overlay-box">
+                  <strong id="overlayTitle">Jogo pausado</strong>
+                  <p id="overlayText">A partida está pausada. Clique em continuar para retomar.</p>
+                  <button class="btn btn-primary" id="overlayBtn" type="button">Continuar</button>
+                </div>
+              </div>
+            </div>
+            <div class="files" id="files" aria-hidden="true"></div>
+          </div>
+        </div>
+
+        <div class="board-footer">
+          <div class="turn-pill" id="turnPill">
+            <span class="turn-dot" aria-hidden="true"></span>
+            <span id="turnText">Vez das brancas</span>
+          </div>
+          <div class="board-footer-actions">
+            <span class="mini-status" id="miniStatus">Seu movimento</span>
+          </div>
+        </div>
+        <p class="sr-only" id="liveRegion" role="status" aria-live="polite"></p>
+      </section>
+
+      <!-- ---------------------------------------------------------- -->
+      <!-- Coluna direita: placar, histórico e análise                 -->
+      <!-- ---------------------------------------------------------- -->
+      <aside class="col col-right" aria-label="Placar, histórico e análise">
+        <section class="card stats-card" aria-label="Placar e estatísticas">
+          <h2 class="card-title">Placar</h2>
+          <div class="stats-grid">
+            <div class="stat stat-win"><span class="stat-value" id="statWins">0</span><span class="stat-label">Vitórias</span></div>
+            <div class="stat stat-loss"><span class="stat-value" id="statLosses">0</span><span class="stat-label">Derrotas</span></div>
+            <div class="stat stat-draw"><span class="stat-value" id="statDraws">0</span><span class="stat-label">Empates</span></div>
+            <div class="stat"><span class="stat-value" id="statGames">0</span><span class="stat-label">Partidas</span></div>
+            <div class="stat"><span class="stat-value" id="statWinPct">0%</span><span class="stat-label">Aproveitamento</span></div>
+            <div class="stat"><span class="stat-value" id="statStreak">0</span><span class="stat-label">Sequência</span></div>
+            <div class="stat"><span class="stat-value" id="statTime">00:00</span><span class="stat-label">Tempo total</span></div>
+            <div class="stat"><span class="stat-value" id="statScore">0</span><span class="stat-label">Pontos</span></div>
+          </div>
+          <button class="link-btn" id="btnResetStats" type="button">Zerar estatísticas</button>
+        </section>
+
+        <section class="card history-card" aria-label="Histórico de movimentos">
+          <div class="card-title-row">
+            <h2 class="card-title">Movimentos</h2>
+            <div class="history-nav">
+              <button class="mini-btn" id="btnPrevMove" type="button" title="Posição anterior">‹</button>
+              <button class="mini-btn" id="btnNextMove" type="button" title="Próxima posição">›</button>
+              <button class="mini-btn" id="btnLive" type="button" title="Voltar à posição atual">⏭</button>
+            </div>
+          </div>
+          <div class="history-head">
+            <span>#</span><span>Brancas</span><span>Pretas</span>
+          </div>
+          <ol class="history-list" id="historyList" aria-live="polite">
+            <li class="history-empty">Nenhum movimento ainda.</li>
+          </ol>
+          <p class="review-note" id="reviewNote" hidden>
+            Consultando o lance <strong id="reviewPly">0</strong> — <button class="link-btn" id="btnBackLive" type="button">voltar ao jogo</button>
+          </p>
+        </section>
+
+        <section class="card analysis-card" aria-label="Análise da posição">
+          <div class="card-title-row">
+            <h2 class="card-title">Análise</h2>
+            <span class="tag" id="analysisTag">—</span>
+          </div>
+          <div class="analysis-body" id="analysisBody">
+            <p class="muted">Use <strong>Dica de jogada</strong> ou <strong>Analisar posição</strong> para receber orientações do motor.</p>
+          </div>
+        </section>
+      </aside>
+    </main>
+
+    <footer class="app-footer">
+      <span>Regras oficiais FIDE implementadas com chess.js · IA Stockfish em Web Worker</span>
+      <span class="muted">Clique ou arraste as peças para jogar.</span>
+    </footer>
+  </div>
+
+  <!-- Promoção de peão -->
+  <div class="modal" id="modalPromotion" hidden>
+    <div class="modal-box modal-narrow" role="dialog" aria-modal="true" aria-labelledby="promoTitle">
+      <h2 class="modal-title" id="promoTitle">Promoção de peão</h2>
+      <p class="muted">Escolha a peça para a promoção:</p>
+      <div class="promo-grid" id="promoGrid"></div>
+    </div>
+  </div>
+
+  <!-- Regras -->
+  <div class="modal" id="modalRules" hidden>
+    <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="rulesTitle">
+      <div class="modal-head">
+        <h2 class="modal-title" id="rulesTitle">Regras do xadrez</h2>
+        <button class="mini-btn" data-close="modalRules" type="button" aria-label="Fechar">✕</button>
+      </div>
+      <div class="modal-body rules-body">
+        <h3>Objetivo</h3>
+        <p>Dar xeque-mate no rei adversário: colocar o rei sob ataque sem que exista qualquer movimento legal que elimine a ameaça.</p>
+
+        <h3>Movimento das peças</h3>
+        <ul>
+          <li><strong>Peão</strong> — avança uma casa em frente (duas na primeira jogada), captura nas diagonais. No <em>en passant</em> pode capturar um peão que acabou de avançar duas casas.</li>
+          <li><strong>Cavalo</strong> — em "L": duas casas em uma direção e uma perpendicular. É a única peça que salta sobre outras.</li>
+          <li><strong>Bispo</strong> — quantas casas quiser nas diagonais.</li>
+          <li><strong>Torre</strong> — quantas casas quiser nas colunas e linhas.</li>
+          <li><strong>Dama</strong> — combina torre e bispo.</li>
+          <li><strong>Rei</strong> — uma casa em qualquer direção, nunca para uma casa atacada.</li>
+        </ul>
+
+        <h3>Lances especiais</h3>
+        <ul>
+          <li><strong>Roque pequeno (0-0)</strong> — rei de e1 para g1 e torre de h1 para f1.</li>
+          <li><strong>Roque grande (0-0-0)</strong> — rei de e1 para c1 e torre de a1 para d1.</li>
+          <li>O roque só é permitido se rei e torre não se moveram, as casas entre eles estão livres, o rei não está em xeque e não passa por casa atacada.</li>
+          <li><strong>Promoção</strong> — um peão que alcança a oitava fileira (para as pretas, a primeira) deve ser promovido a dama, torre, bispo ou cavalo.</li>
+        </ul>
+
+        <h3>Xeque, xeque-mate e empates</h3>
+        <ul>
+          <li><strong>Xeque</strong> — o rei está atacado e precisa ser socorrido imediatamente.</li>
+          <li><strong>Xeque-mate</strong> — rei atacado e sem defesa legal: a partida termina.</li>
+          <li><strong>Afogamento (stalemate)</strong> — o jogador sem lances legais e sem estar em xeque: empate.</li>
+          <li><strong>Repetição tripla</strong> — a mesma posição ocorre três vezes: empate.</li>
+          <li><strong>Regra dos 50 movimentos</strong> — 50 lances de cada lado sem captura nem movimento de peão: empate.</li>
+          <li><strong>Material insuficiente</strong> — por exemplo rei contra rei, ou rei e bispo contra rei: empate.</li>
+        </ul>
+
+        <h3>Como jogar aqui</h3>
+        <p>Clique na peça e depois na casa de destino, ou arraste a peça. As casas legais aparecem destacadas. Use <strong>Desfazer</strong> para voltar o seu lance e a resposta do computador.</p>
+      </div>
+      <div class="modal-foot">
+        <button class="btn btn-primary" data-close="modalRules" type="button">Entendi</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Fim de partida -->
+  <div class="modal" id="modalGameOver" hidden>
+    <div class="modal-box modal-narrow" role="dialog" aria-modal="true" aria-labelledby="gameOverTitle">
+      <div class="result-icon" id="resultIcon" aria-hidden="true">🏆</div>
+      <h2 class="modal-title" id="gameOverTitle">Você venceu!</h2>
+      <p class="result-reason" id="gameOverReason">Xeque-mate</p>
+      <div class="result-stats" id="gameOverStats"></div>
+      <div class="modal-foot modal-foot-split">
+        <button class="btn" data-close="modalGameOver" type="button">Fechar</button>
+        <button class="btn btn-primary" id="btnPlayAgain" type="button">Jogar novamente</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/vendor/chess-umd.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/sound.js"></script>
+  <script src="js/board-view.js"></script>
+  <script src="js/engine.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
